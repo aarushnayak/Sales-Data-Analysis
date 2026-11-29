@@ -1,4 +1,4 @@
-# 📊 Sales Data Analysis Dashboard
+## 📊 Sales Data Analysis Dashboard
 
 [![Python CI](https://github.com/aarushnayak/Sales-Data-Analysis/actions/workflows/django.yml/badge.svg)](https://github.com/aarushnayak/Sales-Data-Analysis/actions/workflows/django.yml)
 ![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)
