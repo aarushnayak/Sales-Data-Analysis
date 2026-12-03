@@ -142,7 +142,7 @@ The current Streamlit demo still reads the shared `data/sales_data.csv` file. It
 A first backend foundation is available in `python/tenant_data.py`:
 
 - **Data model:** `users` stores an opaque identity-provider subject; `businesses` represents a tenant; `business_memberships` grants a user access to a business with a role; and `sales_records` stores orders with a required `business_id`.
-- **Scoped read boundary:** `get_sales_for_user(connection, authenticated_user_id=...)` returns records only where a matching business membership exists. It uses a bound SQL parameter and an `EXISTS` predicate, so multiple memberships do not duplicate sales rows.
+- **Scoped read boundaries:** `get_sales_for_user(connection, authenticated_user_id=...)` returns records only for businesses where the verified user has a membership. `get_sales_for_business_for_user(connection, authenticated_user_id=..., business_id=...)` additionally limits the result to one requested business and checks membership in the same SQL query. Both use bound SQL parameters and an `EXISTS` predicate; client-supplied business IDs cannot bypass membership.
 - **Membership semantics:** every member can currently read all sales for that business. The role column establishes the model for later authorization; role-specific writes and admin operations are not implemented.
 - **Safe identity requirement:** the caller must supply the immutable subject from a server-verified authentication result. Never take this value from a query parameter, form field, or client-editable Streamlit session state.
 
@@ -156,7 +156,7 @@ The schema initializer is a small SQLite prototype for local development and tes
 4. Route every dashboard query, aggregate, export, and mutation through tenant-scoped data access. Never trust a client-supplied `business_id`.
 5. Add end-to-end tests for cross-tenant reads and writes, membership revocation, and role enforcement before enabling real accounts.
 
-The six focused tests in `tests/test_tenant_data.py` exercise the starter schema, membership scoping, empty access, required identity, parameter binding, and repeatable initialization. They verify this helper boundary only—not end-to-end application isolation.
+The ten focused tests in `tests/test_tenant_data.py` exercise the starter schema, user-wide and business-specific membership scoping, non-member denial, empty access, required identity/business ID, SQL parameter binding, and repeatable initialization. They verify this helper boundary only—not end-to-end application isolation.
 
 ## 👨‍💻 Author
 
