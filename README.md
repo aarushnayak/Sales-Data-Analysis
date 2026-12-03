@@ -118,7 +118,7 @@ Sales-Data-Analysis/
 │   ├── analysis.py          # Python and SQLite analysis pipeline
 │   ├── dashboard_utils.py  # Testable dashboard filtering helpers
 │   ├── data_quality.py     # Reusable data-quality validation rules
-│   └── tenant_data.py      # Starter tenant schema and scoped sales reads
+│   ├── tenant_data.py      # SQLite tenant-scope reference helper\n│   └── production_tenant_data.py # OIDC identity + PostgreSQL tenant service
 ├── reports/                 # Generated summaries and charts
 ├── sql/
 │   └── analysis_queries.sql # Documented SQL queries
@@ -135,28 +135,59 @@ The repository includes a small sample CSV with order IDs, dates, customers, pro
 
 The dashboard flags records that trigger basic data-quality rules. In the included sample, the Camera order (Order ID **1010**) reports **₹45,000 in sales** and **₹1,00,000 in profit**. This is flagged for source verification. Flagged rows are excluded from KPI and chart calculations by default, but can be included using the sidebar option. The dashboard does not silently change the original CSV.
 
-## 🔐 Multi-user foundation (not yet enabled in the live app)
+## 🔐 Multi-user mode (OIDC + PostgreSQL, opt-in)
 
-The current Streamlit demo still reads the shared `data/sales_data.csv` file. It has **no login, no authenticated user identity, and no persistent tenant database**, so it is a public single-dataset demo—not a multi-user application. The existing CSV and demo behavior are unchanged.
+The public demo remains the default: when no app mode is configured, the dashboard continues to read the existing sample CSV exactly as before. A real authenticated mode is available but is **not enabled on the hosted demo until the deployment secrets and database below are configured**.
 
-A first backend foundation is available in `python/tenant_data.py`:
+### How the authenticated mode works
 
-- **Data model:** `users` stores an opaque identity-provider subject; `businesses` represents a tenant; `business_memberships` grants a user access to a business with a role; and `sales_records` stores orders with a required `business_id`.
-- **Scoped read boundaries:** `get_sales_for_user(connection, authenticated_user_id=...)` returns records only for businesses where the verified user has a membership. `get_sales_for_business_for_user(connection, authenticated_user_id=..., business_id=...)` additionally limits the result to one requested business and checks membership in the same SQL query. Both use bound SQL parameters and an `EXISTS` predicate; client-supplied business IDs cannot bypass membership.
-- **Membership semantics:** every member can currently read all sales for that business. The role column establishes the model for later authorization; role-specific writes and admin operations are not implemented.
-- **Safe identity requirement:** the caller must supply the immutable subject from a server-verified authentication result. Never take this value from a query parameter, form field, or client-editable Streamlit session state.
+- **Authentication:** Streamlit's native OpenID Connect flow (`st.login()`, `st.user`, and `st.logout()`) validates the identity-provider flow. The app uses the verified OIDC `iss` + `sub` pair as the stable account identity; email is profile metadata only.
+- **Private workspace:** the first successful login provisions one personal business workspace and an owner membership for that identity. Another OIDC subject—even with the same email—gets a separate workspace.
+- **Tenant-scoped reads:** every dashboard read includes both the requested business ID and a current membership check in the same SQL query. The user's business ID is never accepted from a form, URL, or editable session value.
+- **Tenant-scoped imports:** sales CSV import checks membership and permits only `owner`, `admin`, and `analyst` roles. CSV rows are validated, then inserted or updated by `(business_id, Order_ID)`; records omitted from a later upload are retained.
+- **No cross-user query cache:** authenticated sales data is fetched from the database on each run rather than using a shared Streamlit data cache.
+- **Role model:** the schema supports owner, admin, analyst, and viewer roles. This first personal-workspace slice provisions the user as owner; invitations, shared company workspaces, and administrative membership management are not yet implemented.
 
-The schema initializer is a small SQLite prototype for local development and tests, not a production migration system. The helper is **not wired into `app.py`**, and it does not provide authentication, tenant-aware uploads/writes, or production database persistence. Do not put real customer data into the current public demo or treat it as isolated.
+The production-oriented SQLAlchemy service is in `python/production_tenant_data.py`. The earlier `python/tenant_data.py` SQLite helper remains as a small prototype and focused reference implementation. The existing `app.py` sample-data path is unchanged when mode is `demo`.
 
-### Required before production multi-user use
+### Configure a real deployment
 
-1. Choose and configure a real authentication provider; validate its tokens server-side and map its immutable subject to `users.id`.
-2. Choose a persistent database and migration strategy (a managed PostgreSQL database is a sensible deployment target).
-3. Create/revoke memberships through authorized server-side flows; enforce roles for writes and administrative actions.
-4. Route every dashboard query, aggregate, export, and mutation through tenant-scoped data access. Never trust a client-supplied `business_id`.
-5. Add end-to-end tests for cross-tenant reads and writes, membership revocation, and role enforcement before enabling real accounts.
+1. **Create an OIDC web client** with your identity provider (Google Identity is used in the example template). Add the exact redirect URI `https://YOUR-APP.streamlit.app/oauth2callback` to the provider's allowed redirect URIs. The provider must support OpenID Connect discovery.
+2. **Create a managed PostgreSQL database** reachable from Streamlit Community Cloud. Do not use a local SQLite file for hosted production data because local file storage on Community Cloud is not guaranteed to persist.
+3. Copy `.streamlit/secrets.example.toml` to `.streamlit/secrets.toml` for local development. Replace every placeholder with real values. This local secrets file is gitignored.
+4. In Streamlit Community Cloud, open the deployed app's settings and paste the same TOML configuration into its **Secrets** section. Never put client secrets, database passwords, or cookie secrets in GitHub.
+5. Change `[app].mode` from `demo` to `multi_user` in that secrets configuration and restart/redeploy the app.
+6. Sign in with two different OIDC accounts, upload different test CSVs, and verify that each account sees only its own personal workspace before adding real business data.
 
-The ten focused tests in `tests/test_tenant_data.py` exercise the starter schema, user-wide and business-specific membership scoping, non-member denial, empty access, required identity/business ID, SQL parameter binding, and repeatable initialization. They verify this helper boundary only—not end-to-end application isolation.
+Example configuration structure (use placeholders locally and real credentials only in the secrets manager):
+
+```toml
+[app]
+mode = "multi_user"
+
+[auth]
+redirect_uri = "https://YOUR-APP.streamlit.app/oauth2callback"
+cookie_secret = "GENERATE_A_LONG_RANDOM_SECRET"
+client_id = "YOUR_OIDC_CLIENT_ID"
+client_secret = "YOUR_OIDC_CLIENT_SECRET"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+
+[connections.tenant_db]
+url = "postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE"
+```
+
+For local development, set `redirect_uri` to `http://localhost:8501/oauth2callback` and register that URI with the OIDC provider too. Generate a cookie secret with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Keep the generated value private.
+
+### Important deployment status and limitations
+
+- This repository contains the opt-in OIDC/PostgreSQL code path and tests, but the hosted demo is still in `demo` mode until the owner supplies valid OIDC client credentials, a persistent PostgreSQL URL, and the secrets configuration in Streamlit Community Cloud.
+- The schema uses idempotent `CREATE TABLE IF NOT EXISTS` initialization for this first deployment slice. Use a formal migration tool before evolving an already populated production schema.
+- A user gets a personal workspace. There is no company invitation flow, sharing, or admin UI yet.
+- This is an initial multi-tenant foundation, not a certification or guarantee of production security. Test the deployed provider configuration, database access controls, backups, and cross-account behavior before importing real customer information.
+
+### Tests
+
+`tests/test_tenant_data.py` covers the SQLite prototype boundary. `tests/test_production_tenant_data.py` exercises OIDC issuer/subject identity mapping, separate workspaces, per-business read isolation, membership-restricted imports, role enforcement, membership revocation, duplicate IDs, invalid dates, and non-finite amounts. These use SQLite in-memory through SQLAlchemy so they do not require production credentials.
 
 ## 👨‍💻 Author
 
