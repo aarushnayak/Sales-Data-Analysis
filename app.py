@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import sys
+import time
 
 import pandas as pd
 import plotly.express as px
@@ -120,6 +121,23 @@ if APP_MODE == "multi_user":
         st.stop()
 
     identity_claims = st.user.to_dict()
+    try:
+        token_issued_at = int(identity_claims.get("iat", 0))
+        token_expires_at = int(identity_claims.get("exp", 0))
+    except (TypeError, ValueError):
+        token_issued_at = 0
+        token_expires_at = 0
+    current_time = int(time.time())
+    if (
+        token_issued_at <= 0
+        or token_expires_at <= current_time
+        or token_issued_at > current_time + 60
+        or token_expires_at <= token_issued_at
+    ):
+        st.error("Your sign-in token is missing valid timestamps or has expired. Please sign in again.")
+        st.logout()
+        st.stop()
+
     oidc_issuer = str(identity_claims.get("iss", "")).strip()
     oidc_subject = str(identity_claims.get("sub", "")).strip()
     if not oidc_issuer or not oidc_subject:
