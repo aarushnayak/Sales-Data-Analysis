@@ -65,6 +65,11 @@ def initialize_tenant_schema(connection: sqlite3.Connection) -> None:
         connection.execute(statement)
 
 
+def _validate_identity(authenticated_user_id: str) -> None:
+    if not isinstance(authenticated_user_id, str) or not authenticated_user_id.strip():
+        raise ValueError("authenticated_user_id must be a non-empty verified identity.")
+
+
 def get_sales_for_user(
     connection: sqlite3.Connection, *, authenticated_user_id: str
 ) -> pd.DataFrame:
@@ -74,9 +79,7 @@ def get_sales_for_user(
     from a query parameter, form field, or client-editable session value.
     Membership is checked in SQL for every read; values are parameter-bound.
     """
-    if not isinstance(authenticated_user_id, str) or not authenticated_user_id.strip():
-        raise ValueError("authenticated_user_id must be a non-empty verified identity.")
-
+    _validate_identity(authenticated_user_id)
     columns = ", ".join(f"sales_records.{column}" for column in SALES_COLUMNS)
     query = f"""
         SELECT {columns}
@@ -90,3 +93,37 @@ def get_sales_for_user(
         ORDER BY sales_records.Date DESC, sales_records.Order_ID
     """
     return pd.read_sql_query(query, connection, params=(authenticated_user_id,))
+
+
+def get_sales_for_business_for_user(
+    connection: sqlite3.Connection,
+    *,
+    authenticated_user_id: str,
+    business_id: str,
+) -> pd.DataFrame:
+    """Return one business's sales only when the verified user is its member.
+
+    The requested business ID is untrusted input: the SQL query enforces both
+    the requested tenant and the user's current membership. Non-members get
+    an empty DataFrame rather than another tenant's records.
+    """
+    _validate_identity(authenticated_user_id)
+    if not isinstance(business_id, str) or not business_id.strip():
+        raise ValueError("business_id must be a non-empty business identifier.")
+
+    columns = ", ".join(f"sales_records.{column}" for column in SALES_COLUMNS)
+    query = f"""
+        SELECT {columns}
+        FROM sales_records
+        WHERE sales_records.business_id = ?
+          AND EXISTS (
+              SELECT 1
+              FROM business_memberships
+              WHERE business_memberships.business_id = sales_records.business_id
+                AND business_memberships.user_id = ?
+          )
+        ORDER BY sales_records.Date DESC, sales_records.Order_ID
+    """
+    return pd.read_sql_query(
+        query, connection, params=(business_id, authenticated_user_id)
+    )
