@@ -11,6 +11,13 @@ ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR / "python"))
 from data_quality import add_quality_flags
 from dashboard_utils import filter_by_date_selection
+from production_tenant_data import (
+    ensure_personal_workspace,
+    get_sales_for_business_for_user,
+    import_sales_for_business,
+    initialize_tenant_schema,
+)
+from sqlalchemy import create_engine
 
 DATA_FILE = ROOT_DIR / "data" / "sales_data.csv"
 
@@ -50,6 +57,127 @@ def format_inr(value: float) -> str:
     return f"₹{value:,.0f}"
 
 
+def configured_app_mode() -> str:
+    """Read the deployment mode; demo remains the safe default."""
+    try:
+        settings = st.secrets.get("app", {})
+        return str(settings.get("mode", "demo")).strip().lower()
+    except Exception:
+        return "demo"
+
+
+@st.cache_resource
+def get_tenant_engine(database_url: str):
+    """Create one pooled database engine per configured connection string."""
+    engine = create_engine(database_url, pool_pre_ping=True)
+    initialize_tenant_schema(engine)
+    return engine
+
+
+APP_MODE = configured_app_mode()
+TENANT_CONTEXT = None
+
+if APP_MODE not in {"demo", "multi_user"}:
+    st.error("Invalid app mode. Set [app].mode to 'demo' or 'multi_user'.")
+    st.stop()
+
+if APP_MODE == "multi_user":
+    try:
+        auth_settings = st.secrets["auth"]
+        required_auth_keys = (
+            "redirect_uri", "cookie_secret", "client_id",
+            "client_secret", "server_metadata_url",
+        )
+        missing_auth_keys = [
+            key for key in required_auth_keys if not str(auth_settings.get(key, "")).strip()
+        ]
+        database_url = str(st.secrets["connections"]["tenant_db"]["url"]).strip()
+        if missing_auth_keys:
+            raise ValueError(
+                "Missing OIDC settings in [auth]: " + ", ".join(missing_auth_keys)
+            )
+        if not database_url.startswith("postgresql+psycopg://"):
+            raise ValueError(
+                "Configure a persistent PostgreSQL URL using "
+                "postgresql+psycopg:// in [connections.tenant_db].url."
+            )
+    except Exception as error:
+        st.error(
+            "Multi-user mode is selected but its server-side OIDC/PostgreSQL "
+            f"secrets are incomplete: {error}"
+        )
+        st.info(
+            "Follow the Multi-user deployment section in README.md. "
+            "Do not put credentials in GitHub files."
+        )
+        st.stop()
+
+    if not getattr(st.user, "is_logged_in", False):
+        st.title("🔐 Sign in to Sales Analytics")
+        st.caption("Use your organization's configured OpenID Connect account.")
+        if st.button("Continue with secure sign-in", type="primary"):
+            st.login()
+        st.stop()
+
+    identity_claims = st.user.to_dict()
+    oidc_issuer = str(identity_claims.get("iss", "")).strip()
+    oidc_subject = str(identity_claims.get("sub", "")).strip()
+    if not oidc_issuer or not oidc_subject:
+        st.error("The verified identity token did not contain both OIDC iss and sub claims.")
+        st.logout()
+        st.stop()
+
+    try:
+        tenant_engine = get_tenant_engine(database_url)
+        verified_user_id, personal_business_id = ensure_personal_workspace(
+            tenant_engine,
+            issuer=oidc_issuer,
+            subject=oidc_subject,
+            email=identity_claims.get("email"),
+            display_name=identity_claims.get("name"),
+        )
+    except Exception as error:
+        st.error(f"Could not open your private sales workspace: {error}")
+        st.stop()
+
+    TENANT_CONTEXT = {
+        "engine": tenant_engine,
+        "user_id": verified_user_id,
+        "business_id": personal_business_id,
+    }
+    st.sidebar.caption(
+        f"Signed in as {identity_claims.get('email') or identity_claims.get('name') or 'authenticated user'}"
+    )
+    if st.sidebar.button("Log out"):
+        st.logout()
+        st.stop()
+
+    with st.sidebar.expander("Import or update your sales data"):
+        uploaded_sales = st.file_uploader(
+            "Choose a sales CSV", type=["csv"], key="tenant_sales_upload"
+        )
+        st.caption(
+            "Imports merge by Order_ID within your private workspace. "
+            "Other users' records are not included or modified."
+        )
+        if uploaded_sales is not None and st.button(
+            "Import sales CSV", key="import_tenant_sales"
+        ):
+            try:
+                import_frame = pd.read_csv(uploaded_sales)
+                imported_count = import_sales_for_business(
+                    tenant_engine,
+                    authenticated_user_id=verified_user_id,
+                    business_id=personal_business_id,
+                    data=import_frame,
+                )
+                st.success(f"Imported or updated {imported_count} sales record(s).")
+                st.rerun()
+            except (ValueError, TypeError, PermissionError, pd.errors.ParserError) as error:
+                st.error(f"Sales CSV was not imported: {error}")
+
+
+
 st.title("📊 Sales Analytics Dashboard")
 st.caption(
     "Explore sales, profit, products, and regional performance. "
@@ -57,13 +185,36 @@ st.caption(
 )
 
 try:
-    sales_df = load_sales_data(DATA_FILE)
-except (FileNotFoundError, pd.errors.ParserError, ValueError) as error:
+    if TENANT_CONTEXT:
+        # Never cache tenant queries: each request is constrained by the verified
+        # OIDC user ID and current membership in the database.
+        sales_df = get_sales_for_business_for_user(
+            TENANT_CONTEXT["engine"],
+            authenticated_user_id=TENANT_CONTEXT["user_id"],
+            business_id=TENANT_CONTEXT["business_id"],
+        )
+        if not sales_df.empty:
+            sales_df["Date"] = pd.to_datetime(sales_df["Date"], errors="coerce")
+            for numeric_column in ("Quantity", "Price", "Sales", "Profit"):
+                sales_df[numeric_column] = pd.to_numeric(
+                    sales_df[numeric_column], errors="coerce"
+                )
+            sales_df = add_quality_flags(sales_df)
+    else:
+        sales_df = load_sales_data(DATA_FILE)
+except Exception as error:
     st.error(f"Could not load the sales dataset: {error}")
     st.stop()
 
 if sales_df.empty:
-    st.warning("No valid sales records are available to display.")
+    if TENANT_CONTEXT:
+        st.info(
+            "Your private workspace is ready. Import a sales CSV from the sidebar "
+            "to start building your dashboard. Your records are stored separately "
+            "from other signed-in users."
+        )
+    else:
+        st.warning("No valid sales records are available to display.")
     st.stop()
 
 # Source-level quality checks are independent of the selected filters.
