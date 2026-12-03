@@ -6,7 +6,11 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / "python"))
 
-from tenant_data import get_sales_for_user, initialize_tenant_schema
+from tenant_data import (
+    get_sales_for_business_for_user,
+    get_sales_for_user,
+    initialize_tenant_schema,
+)
 
 
 class TenantSalesAccessTests(unittest.TestCase):
@@ -115,6 +119,42 @@ class TenantSalesAccessTests(unittest.TestCase):
         initialize_tenant_schema(self.connection)
         result = get_sales_for_user(self.connection, authenticated_user_id="user-a")
         self.assertEqual(len(result), 3)
+
+    def test_business_scoped_read_returns_only_selected_member_business(self):
+        result = get_sales_for_business_for_user(
+            self.connection,
+            authenticated_user_id="user-a",
+            business_id="business-a",
+        )
+        self.assertEqual(set(result["Order_ID"]), {"A-001", "A-002"})
+        self.assertNotIn("C-001", set(result["Order_ID"]))
+        self.assertNotIn("B-001", set(result["Order_ID"]))
+
+    def test_business_scoped_read_denies_non_member_business(self):
+        result = get_sales_for_business_for_user(
+            self.connection,
+            authenticated_user_id="user-a",
+            business_id="business-b",
+        )
+        self.assertTrue(result.empty)
+
+    def test_business_id_is_bound_as_a_sql_parameter(self):
+        result = get_sales_for_business_for_user(
+            self.connection,
+            authenticated_user_id="user-a",
+            business_id="' OR 1=1 --",
+        )
+        self.assertTrue(result.empty)
+
+    def test_business_scoped_read_rejects_blank_business_id(self):
+        for business_id in ("", "   ", None):
+            with self.subTest(business_id=business_id):
+                with self.assertRaisesRegex(ValueError, "business identifier"):
+                    get_sales_for_business_for_user(
+                        self.connection,
+                        authenticated_user_id="user-a",
+                        business_id=business_id,
+                    )
 
 
 if __name__ == "__main__":
