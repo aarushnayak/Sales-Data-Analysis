@@ -18,6 +18,9 @@ SALES_COLUMNS = (
     "Region", "Quantity", "Price", "Sales", "Profit",
 )
 
+# Keep parsing and database batches bounded for interactive app uploads.
+MAX_IMPORT_ROWS = 100_000
+
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -209,6 +212,10 @@ def import_sales_for_business(
     business_id = _require_non_empty(business_id, "Business ID")
     if not isinstance(data, pd.DataFrame):
         raise TypeError("Sales data must be a pandas DataFrame.")
+    if len(data) > MAX_IMPORT_ROWS:
+        raise ValueError(
+            f"Sales CSV exceeds the {MAX_IMPORT_ROWS:,}-row import limit."
+        )
 
     missing = [column for column in SALES_COLUMNS if column not in data.columns]
     if missing:
