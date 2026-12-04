@@ -175,8 +175,9 @@ if APP_MODE == "multi_user":
             "Choose a sales CSV", type=["csv"], key="tenant_sales_upload"
         )
         st.caption(
-            "Imports merge by Order_ID within your private workspace. "
-            "Other users' records are not included or modified."
+            "Upload limits: 20 MB per file and 100,000 data rows. "
+            "Imports merge by Order_ID within your private workspace; "
+            "other users' records are not included or modified."
         )
         if uploaded_sales is not None and st.button(
             "Import sales CSV", key="import_tenant_sales"
