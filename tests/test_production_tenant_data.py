@@ -11,6 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / "python"))
 
 from production_tenant_data import (
+    MAX_IMPORT_ROWS,
     ensure_personal_workspace,
     get_sales_for_business_for_user,
     import_sales_for_business,
@@ -202,6 +203,18 @@ class ProductionTenantDataTests(unittest.TestCase):
                 authenticated_user_id=self.user_a,
                 business_id=self.business_a,
                 data=data,
+            )
+
+    def test_import_rejects_rows_over_the_configured_limit(self):
+        oversized = pd.DataFrame(
+            {"unexpected_column": range(MAX_IMPORT_ROWS + 1)}
+        )
+        with self.assertRaisesRegex(ValueError, "row import limit"):
+            import_sales_for_business(
+                self.engine,
+                authenticated_user_id=self.user_a,
+                business_id=self.business_a,
+                data=oversized,
             )
 
     def test_invalid_date_and_non_finite_amounts_are_rejected(self):
