@@ -125,7 +125,8 @@ Sales-Data-Analysis/
 │   ├── analysis.py          # Python and SQLite analysis pipeline
 │   ├── dashboard_utils.py  # Testable dashboard filtering helpers
 │   ├── data_quality.py     # Reusable data-quality validation rules
-│   ├── tenant_data.py      # SQLite tenant-scope reference helper\n│   └── production_tenant_data.py # OIDC identity + PostgreSQL tenant service
+│   ├── tenant_data.py      # SQLite tenant-scope reference helper
+│   └── production_tenant_data.py # OIDC identity + PostgreSQL tenant service
 ├── reports/                 # Generated summaries and charts
 ├── sql/
 │   └── analysis_queries.sql # Documented SQL queries
