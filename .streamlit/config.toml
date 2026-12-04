@@ -1,0 +1,3 @@
+# Bound uploaded files to keep interactive CSV imports predictable.
+[server]
+maxUploadSize = 20
