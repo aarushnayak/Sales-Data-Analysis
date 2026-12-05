@@ -25,7 +25,7 @@ The app is hosted on Streamlit Community Cloud. The first load may take a little
 - **Category contribution:** View each category's share of sales.
 - **CSV exports:** Download filtered records and records flagged for data-quality review.
 - **Private workspace mode:** Opt-in OIDC login with one PostgreSQL-backed workspace per authenticated identity.
-- **Safer CSV imports:** 20 MB upload limit and a 100,000-row service limit for authenticated imports.
+- **Safer CSV imports:** 20 MB upload limit and a 100,000-row service limit for authenticated imports. The uploaded CSV is preflighted for byte size, UTF-8, CSV structure, and logical data-row count before pandas builds a DataFrame.
 - **Data-quality checks:** Flag suspicious sales/profit relationships, missing or non-finite numeric values, and missing or invalid order dates for review. Invalid-date rows remain visible in the quality review but are excluded from date-based filters and charts.
 - **Automated checks:** Run unit tests and dashboard syntax checks with GitHub Actions.
 
@@ -133,7 +133,8 @@ Sales-Data-Analysis/
 ├── tests/
 │   ├── test_analysis.py     # Analysis and dashboard helper tests
 │   ├── test_tenant_data.py  # SQLite tenant boundary tests
-│   └── test_production_tenant_data.py # OIDC/PostgreSQL service tests
+│   ├── test_production_tenant_data.py # OIDC/PostgreSQL service tests
+│   └── test_sales_csv.py      # CSV preflight and upload-boundary tests
 ├── requirements.txt
 └── README.md
 ```
@@ -153,7 +154,7 @@ The public demo remains the default: when no app mode is configured, the dashboa
 - **Authentication:** Streamlit's native OpenID Connect flow (`st.login()`, `st.user`, and `st.logout()`) validates the identity-provider flow. The app uses the verified OIDC `iss` + `sub` pair as the stable account identity; email is profile metadata only.
 - **Private workspace:** the first successful login provisions one personal business workspace and an owner membership for that identity. Another OIDC subject—even with the same email—gets a separate workspace.
 - **Tenant-scoped reads:** every dashboard read includes both the requested business ID and a current membership check in the same SQL query. The user's business ID is never accepted from a form, URL, or editable session value.
-- **Tenant-scoped imports:** sales CSV import checks membership and permits only `owner`, `admin`, and `analyst` roles. CSV rows are validated, then inserted or updated by `(business_id, Order_ID)`; records omitted from a later upload are retained. Uploads are capped at 20 MB and 100,000 data rows.
+- **Tenant-scoped imports:** sales CSV import checks membership and permits only `owner`, `admin`, and `analyst` roles. CSV rows are validated, then inserted or updated by `(business_id, Order_ID)`; records omitted from a later upload are retained. Uploads are capped at 20 MB and 100,000 data rows. `python/sales_csv.py` checks the binary size and counts parsed CSV records (including correct handling of quoted multiline fields) before pandas materializes the DataFrame; malformed quoting, invalid UTF-8, and empty uploads are rejected.
 - **No cross-user query cache:** authenticated sales data is fetched from the database on each run rather than using a shared Streamlit data cache.
 - **Role model:** the schema supports owner, admin, analyst, and viewer roles. This first personal-workspace slice provisions the user as owner; invitations, shared company workspaces, and administrative membership management are not yet implemented.
 
@@ -196,7 +197,7 @@ For local development, set `redirect_uri` to `http://localhost:8501/oauth2callba
 
 ### Tests
 
-`tests/test_tenant_data.py` covers the SQLite prototype boundary. `tests/test_production_tenant_data.py` exercises OIDC issuer/subject identity mapping, separate workspaces, per-business read isolation, membership-restricted imports, role enforcement, membership revocation, duplicate IDs, invalid dates, non-finite amounts, and the 100,000-row import ceiling. These use SQLite in-memory through SQLAlchemy so they do not require production credentials.
+`tests/test_tenant_data.py` covers the SQLite prototype boundary. `tests/test_production_tenant_data.py` exercises OIDC issuer/subject identity mapping, separate workspaces, per-business read isolation, membership-restricted imports, role enforcement, membership revocation, duplicate IDs, invalid dates, non-finite amounts, the 100,000-row import ceiling, and the CSV preflight checks (byte cap, logical row cap, UTF-8, BOM, malformed quoting, and multiline fields). These use SQLite in-memory through SQLAlchemy so they do not require production credentials.
 
 ## 👨‍💻 Author
 
