@@ -12,6 +12,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR / "python"))
 from data_quality import add_quality_flags
 from dashboard_utils import filter_by_date_selection
+from sales_csv import read_bounded_sales_csv
 from production_tenant_data import (
     ensure_personal_workspace,
     get_sales_for_business_for_user,
@@ -183,7 +184,7 @@ if APP_MODE == "multi_user":
             "Import sales CSV", key="import_tenant_sales"
         ):
             try:
-                import_frame = pd.read_csv(uploaded_sales)
+                import_frame = read_bounded_sales_csv(uploaded_sales)
                 imported_count = import_sales_for_business(
                     tenant_engine,
                     authenticated_user_id=verified_user_id,
