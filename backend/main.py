@@ -67,7 +67,7 @@ app.add_middleware(
     secret_key=_env("SESSION_SECRET", "local-only-change-this-session-secret"),
     session_cookie="salesnex_session",
     max_age=60 * 60 * 8,
-    same_site="lax",
+    same_site=_env("COOKIE_SAMESITE", "lax").lower(),
     https_only=_env("COOKIE_SECURE", "true").lower() == "true",
 )
 origins = [item.strip() for item in _env("FRONTEND_ORIGINS", "http://localhost:5173").split(",") if item.strip()]
