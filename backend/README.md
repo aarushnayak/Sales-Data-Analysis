@@ -16,7 +16,7 @@ FastAPI backend for the React frontend. It uses Google OpenID Connect for authen
 - A signed, HttpOnly, SameSite=Lax session cookie stores only the internal user/workspace IDs and display metadata. The frontend never submits a user ID or business ID.
 - Workspace provisioning keys identity by verified OIDC issuer + subject, then calls the existing tenant service.
 - Sales reads/imports use the existing membership-checked functions. CSV uploads retain the existing 20 MiB and 100,000-row bounds.
-- Configure exact production frontend origins in `FRONTEND_ORIGINS`; use HTTPS, a long random `SESSION_SECRET`, and `COOKIE_SECURE=true` in production.
+- Configure exact production frontend origins in `FRONTEND_ORIGINS`; use HTTPS, a long random `SESSION_SECRET`, `COOKIE_SECURE=true`, and `COOKIE_SAMESITE=none` if frontend/API are on different sites.
 - Never put OAuth secrets or database credentials in Git. Store them in the backend host's secret manager.
 
 ## Endpoints
