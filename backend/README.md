@@ -8,7 +8,7 @@ FastAPI backend for the React frontend. It uses Google OpenID Connect for authen
 2. Configure the variables in `.env.example` in your shell or hosting secret manager.
 3. Register `http://localhost:8000/auth/callback` as an authorized Google OAuth redirect URI.
 4. Start: `uvicorn backend.main:app --reload --port 8000`.
-5. Start the frontend separately with `cd frontend && npm install && npm run dev`. Set `VITE_API_BASE_URL=http://localhost:8000` for the Vite process.
+5. Start the frontend separately with `cd frontend && npm install && npm run dev`. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL=http://localhost:8000` for the Vite process.
 
 ## Authentication and data boundaries
 
