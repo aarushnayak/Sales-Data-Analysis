@@ -109,8 +109,8 @@ async def login(request: Request):
 
 @app.get("/auth/callback")
 async def auth_callback(request: Request):
-    if not _oauth_configured():
-        raise HTTPException(status_code=503, detail="Google sign-in is not configured on the server.")
+    if not (_oauth_configured() and _env("SESSION_SECRET") and _env("DATABASE_URL")):
+        raise HTTPException(status_code=503, detail="Google OAuth, session secret, and database must be configured on the server.")
     try:
         token = await oauth.google.authorize_access_token(request)
     except OAuthError as error:
