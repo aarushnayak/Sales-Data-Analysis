@@ -6,13 +6,11 @@ verified identity stored in the signed, HttpOnly server session.
 """
 from __future__ import annotations
 
-import io
 import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-import pandas as pd
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -82,6 +80,13 @@ app.add_middleware(
 )
 
 
+def require_trusted_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    allowed = {item.rstrip("/") for item in origins}
+    if origin and origin.rstrip("/") not in allowed:
+        raise HTTPException(status_code=403, detail="Request origin is not allowed.")
+
+
 def current_user(request: Request) -> dict:
     user = request.session.get("user")
     if not isinstance(user, dict) or not user.get("id") or not user.get("business_id"):
@@ -96,8 +101,8 @@ def health():
 
 @app.get("/auth/login")
 async def login(request: Request):
-    if not _oauth_configured():
-        raise HTTPException(status_code=503, detail="Google sign-in is not configured on the server.")
+    if not (_oauth_configured() and _env("SESSION_SECRET") and _env("DATABASE_URL")):
+        raise HTTPException(status_code=503, detail="Google OAuth, session secret, and database must be configured on the server.")
     redirect_uri = _env("GOOGLE_REDIRECT_URI")
     return await oauth.google.authorize_redirect(request, redirect_uri)
 
@@ -139,6 +144,7 @@ async def auth_callback(request: Request):
 
 @app.post("/auth/logout")
 async def logout(request: Request):
+    require_trusted_origin(request)
     request.session.clear()
     return {"ok": True}
 
@@ -175,7 +181,8 @@ async def upload_sales(
     user: Annotated[dict, Depends(current_user)],
     file: UploadFile = File(...),
 ):
-    require_trusted_origin(request)\n    if file.content_type not in {"text/csv", "application/vnd.ms-excel", "application/octet-stream"}:
+    require_trusted_origin(request)\n    require_trusted_origin(request)
+    if file.content_type not in {"text/csv", "application/vnd.ms-excel", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a CSV file.")
     try:
         data = read_bounded_sales_csv(file.file, max_bytes=MAX_UPLOAD_BYTES, max_rows=MAX_IMPORT_ROWS)
