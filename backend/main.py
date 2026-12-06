@@ -181,7 +181,7 @@ async def upload_sales(
     user: Annotated[dict, Depends(current_user)],
     file: UploadFile = File(...),
 ):
-    require_trusted_origin(request)\n    require_trusted_origin(request)
+    require_trusted_origin(request)
     if file.content_type not in {"text/csv", "application/vnd.ms-excel", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a CSV file.")
     try:
