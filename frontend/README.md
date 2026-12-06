@@ -12,7 +12,7 @@ npm run dev
 
 Create a production bundle with `npm run build`.
 
-## Current integration status
+Copy `.env.example` to `.env` for local frontend development and set `VITE_API_BASE_URL=http://localhost:8000`. On the frontend host, set `VITE_API_BASE_URL` to the deployed API origin before building.\n\n## Current integration status
 
 This is the first frontend UI slice. It provides responsive sign-in and sign-up screens, accessible form labels, password visibility, and client-side required-field checks. **It does not authenticate users, create accounts, store passwords, or send credentials anywhere.** The submit handler explicitly reports that the authentication service is not connected.
 
