@@ -2,7 +2,7 @@ name: Python CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feature/react-saas-frontend"]
   pull_request:
     branches: ["main"]
 
@@ -31,10 +31,30 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
-      - name: Check dashboard syntax
-        run: python -m py_compile app.py
+      - name: Check dashboard and API syntax
+        run: python -m py_compile app.py backend/main.py
 
       - name: Run sales analysis
         env:
           MPLBACKEND: Agg
         run: python python/analysis.py
+
+  frontend:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Build React frontend
+        working-directory: frontend
+        run: npm run build

@@ -29,7 +29,7 @@ The app is hosted on Streamlit Community Cloud. The first load may take a little
 - **Data-quality checks:** Flag suspicious sales/profit relationships, missing or non-finite numeric values, and missing or invalid order dates for review. Invalid-date rows remain visible in the quality review but are excluded from date-based filters and charts.
 - **Automated checks:** Run unit tests and dashboard syntax checks with GitHub Actions.
 
-## 🧰 Tech Stack
+## 🖥️ React frontend (first UI slice)\n\nA separate React + Vite interface is being developed in `frontend/`. It currently includes responsive sign-in and account-creation screens. This is a UI foundation only: authentication is not connected yet, and the form does not transmit or store credentials. The next phase is a FastAPI authentication/API layer with verified identity and server-side tenant authorization. The existing Streamlit demo remains the default and is not replaced.\n\nRun the frontend locally:\n\n```bash\ncd frontend\nnpm install\nnpm run dev\n```\n\n## 🖥️ SalesNex web application (in development)\n\nThe separate React + Vite frontend and FastAPI API are being developed in `frontend/` and `backend/`. Google OIDC login, signed sessions, personal workspace provisioning, tenant-scoped KPI reads, and bounded CSV imports are implemented in the API code. **The hosted services are not deployed or configured yet**; real login requires owner-managed Google OAuth credentials, a session secret, a managed PostgreSQL URL, and frontend/API hosting settings. The Streamlit demo remains unchanged. See [backend setup](backend/README.md) and [frontend setup](frontend/README.md).\n\n## 🧰 Tech Stack
 
 | Technology | How it is used |
 | --- | --- |
