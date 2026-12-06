@@ -175,7 +175,7 @@ async def upload_sales(
     user: Annotated[dict, Depends(current_user)],
     file: UploadFile = File(...),
 ):
-    if file.content_type not in {"text/csv", "application/vnd.ms-excel", "application/octet-stream"}:
+    require_trusted_origin(request)\n    if file.content_type not in {"text/csv", "application/vnd.ms-excel", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a CSV file.")
     try:
         data = read_bounded_sales_csv(file.file, max_bytes=MAX_UPLOAD_BYTES, max_rows=MAX_IMPORT_ROWS)
