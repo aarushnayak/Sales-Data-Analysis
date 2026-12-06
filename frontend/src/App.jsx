@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   ArrowRight, BarChart3, Eye, EyeOff, LockKeyhole, Mail,
-  ShieldCheck, Sparkles, TrendingUp, Users, ChartNoAxesCombined
+  ShieldCheck, Sparkles, TrendingUp, Users
 } from "lucide-react";
 
 export default function App() {
@@ -36,7 +36,7 @@ export default function App() {
     <main className="shell">
       <section className="story-panel" aria-label="SalesNex introduction">
         <div className="brand">
-          <span className="brand-mark"><ChartNoAxesCombined size={21} /></span>
+          <span className="brand-mark"><BarChart3 size={21} /></span>
           <span>sales<span className="brand-accent">nex</span></span>
           <span className="brand-tag">ANALYTICS</span>
         </div>
