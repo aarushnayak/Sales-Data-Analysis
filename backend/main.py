@@ -83,8 +83,8 @@ app.add_middleware(
 def require_trusted_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     allowed = {item.rstrip("/") for item in origins}
-    if origin and origin.rstrip("/") not in allowed:
-        raise HTTPException(status_code=403, detail="Request origin is not allowed.")
+    if not origin or origin.rstrip("/") not in allowed:
+        raise HTTPException(status_code=403, detail="A trusted request origin is required.")
 
 
 def current_user(request: Request) -> dict:
