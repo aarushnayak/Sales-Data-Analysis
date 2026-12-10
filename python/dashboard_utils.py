@@ -31,3 +31,8 @@ def filter_by_date_selection(data: pd.DataFrame, selection) -> pd.DataFrame:
 
     date_values = pd.to_datetime(data["Date"], errors="coerce").dt.date
     return data.loc[date_values.between(start_date, end_date)].copy()
+
+
+def calculate_average_order_value(total_sales: float, order_count: int) -> float:
+    """Return sales per unique order, using zero when no orders are present."""
+    return float(total_sales) / int(order_count) if order_count else 0.0
