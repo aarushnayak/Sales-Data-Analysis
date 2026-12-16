@@ -25,3 +25,9 @@ SELECT
 FROM sales
 GROUP BY substr(Date, 1, 7)
 ORDER BY Month;
+..........
+    .....
+    ...
+    ..
+
+    ..
