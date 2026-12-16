@@ -9,7 +9,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / "python"))
 
 from analysis import calculate_metrics, validate_dataset
-from dashboard_utils import filter_by_date_selection
+from dashboard_utils import filter_by_date_selection, calculate_average_order_value
 from data_quality import (
     INVALID_PRICE,
     INVALID_PROFIT,
@@ -163,6 +163,10 @@ class SalesAnalysisTests(unittest.TestCase):
     def test_validation_rejects_missing_columns(self):
         with self.assertRaisesRegex(ValueError, "Missing required columns"):
             validate_dataset(self.sample_data().drop(columns=["Profit"]))
+
+    def test_average_order_value_handles_orders_and_empty_results(self):
+        self.assertEqual(calculate_average_order_value(1250, 5), 250.0)
+        self.assertEqual(calculate_average_order_value(0, 0), 0.0)
 
     def test_metrics_are_calculated_correctly(self):
         result = calculate_metrics(validate_dataset(self.sample_data()))

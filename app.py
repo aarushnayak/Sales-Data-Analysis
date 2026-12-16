@@ -11,7 +11,7 @@ import streamlit as st
 ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR / "python"))
 from data_quality import add_quality_flags
-from dashboard_utils import filter_by_date_selection
+from dashboard_utils import filter_by_date_selection, calculate_average_order_value
 from sales_csv import read_bounded_sales_csv
 from production_tenant_data import (
     ensure_personal_workspace,
@@ -386,15 +386,16 @@ else:
     total_profit = analysis_df["Profit"].sum()
     order_count = analysis_df["Order_ID"].nunique()
     units_sold = analysis_df["Quantity"].sum()
-    average_order_value = total_sales / order_count if order_count else 0
+    average_order_value = calculate_average_order_value(total_sales, order_count)
     profit_margin = total_profit / total_sales * 100 if total_sales else 0
 
-    kpi1, kpi2, kpi3, kpi4, kpi5 = st.columns(5)
+    kpi1, kpi2, kpi3, kpi4, kpi5, kpi6 = st.columns(6)
     kpi1.metric("Total Sales", format_inr(total_sales))
     kpi2.metric("Total Profit", format_inr(total_profit))
     kpi3.metric("Orders", f"{order_count:,}")
     kpi4.metric("Units Sold", f"{units_sold:,.0f}")
     kpi5.metric("Profit Margin", f"{profit_margin:.1f}%")
+    kpi6.metric("Average Order Value", format_inr(average_order_value), help="Total sales divided by the number of unique orders in the current filtered analysis.")
 
     st.divider()
 

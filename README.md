@@ -9,7 +9,7 @@
 
 An interactive sales analytics project built with **Python, pandas, SQLite, Streamlit, and Plotly**. It turns a sales CSV into business KPIs, interactive charts, filtered exports, and data-quality review results.
 
-## 🚀 Live Demo.....
+## 🚀 Live Demo
 
 **[Open the Sales Analytics Dashboard](https://aarush-sales-dashboard.streamlit.app/)**
 
@@ -17,7 +17,7 @@ The app is hosted on Streamlit Community Cloud. The first load may take a little
 
 ## ✨ Dashboard Features
 
-- **Business KPIs:** Total sales, total profit, order count, units sold, and profit margin.
+- **Business KPIs:** Total sales, total profit, order count, units sold, profit margin, and average order value (total sales per unique order).
 - **Interactive filters:** Filter the dataset by order date, region, category, and product.
 - **Daily sales trend:** Explore changes in sales across the sample's order dates.
 - **Regional performance:** Compare sales across regions.
